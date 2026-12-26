@@ -87,18 +87,24 @@ export default function ProfilePage() {
         </section>
       )}
 
-      <nav className="flex gap-3 text-sm">
+      <nav className="flex flex-wrap gap-3 text-sm">
+        <Link
+          href="/interviews"
+          className="rounded-lg bg-slate-950 px-4 py-2 font-medium text-white hover:bg-slate-800"
+        >
+          Interview Hub →
+        </Link>
+        <Link
+          href="/interviews/new"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Share Experience
+        </Link>
         <Link
           href="/admin"
           className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
         >
           Admin Lifecycle Console →
-        </Link>
-        <Link
-          href="/"
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
-        >
-          Home
         </Link>
       </nav>
     </main>

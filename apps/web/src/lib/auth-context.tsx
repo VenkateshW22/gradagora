@@ -112,12 +112,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     const token = tokenRef.current;
-    await fetch(`${API_BASE_URL}/auth/logout`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    }).catch(() => undefined);
-    setSession(null, null);
+    try {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+    } catch {
+      // Clear local session even if the network request fails.
+    } finally {
+      setSession(null, null);
+    }
   }, [setSession]);
 
   const apiFetch = useCallback(

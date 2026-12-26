@@ -68,4 +68,25 @@ export class UsersService {
       studentProfile,
     };
   }
+
+  /**
+   * Cross-module helper (HLD Section 2): lets DiscussionModule resolve display names
+   * without querying/joining the IdentityModule `users` table directly.
+   */
+  async getDisplayNamesByIds(userIds: string[]): Promise<Map<string, string>> {
+    const uniqueIds = [...new Set(userIds.filter((id) => id.length > 0))];
+    const map = new Map<string, string>();
+    if (uniqueIds.length === 0) {
+      return map;
+    }
+
+    const res = await this.database.getPool().query<{ id: string; full_name: string }>(
+      `SELECT id, full_name FROM users WHERE id = ANY($1::uuid[])`,
+      [uniqueIds],
+    );
+    for (const row of res.rows) {
+      map.set(row.id, row.full_name);
+    }
+    return map;
+  }
 }

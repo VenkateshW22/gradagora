@@ -11,6 +11,7 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
 import { HealthModule } from './health/health.module';
 import { DiscussionModule } from './modules/discussion/discussion.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { MediaModule } from './modules/media/media.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PlacementModule } from './modules/placement/placement.module';
@@ -26,6 +27,7 @@ import { PlacementModule } from './modules/placement/placement.module';
     InfraModule,
     HealthModule,
     IdentityModule,
+    MediaModule,
     DiscussionModule,
     PlacementModule,
     ModerationModule,

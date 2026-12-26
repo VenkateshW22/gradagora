@@ -7,6 +7,7 @@ import type {
   CreateCommentDto,
   CreatePostDto,
   PaginatedResponse,
+  PendingReviewPostDto,
   PostQueryFilterDto,
   PostResponseDto,
   PostStatus,
@@ -746,5 +747,105 @@ export class DiscussionService {
       topTags: topTagsRes.rows,
       experiences,
     };
+  }
+
+  /**
+   * Cross-module helpers for ModerationModule (FR-4.1, HLD Section 2).
+   * Keeps interview_posts and comments mutations strictly inside DiscussionModule.
+   */
+  async getEntityPreview(
+    entityType: 'POST' | 'COMMENT',
+    entityId: string,
+  ): Promise<{ exists: boolean; postId: string | null; title: string | null; snippet: string }> {
+    if (entityType === 'POST') {
+      const res = await this.database.getPool().query<{
+        id: string;
+        role_title: string;
+        summary: string;
+      }>(`SELECT id, role_title, summary FROM interview_posts WHERE id = $1`, [entityId]);
+      const row = res.rows[0];
+      if (!row) {
+        return { exists: false, postId: null, title: null, snippet: '' };
+      }
+      return {
+        exists: true,
+        postId: row.id,
+        title: row.role_title,
+        snippet: row.summary.slice(0, 220),
+      };
+    }
+
+    const res = await this.database.getPool().query<{
+      id: string;
+      post_id: string;
+      body: string;
+    }>(`SELECT id, post_id, body FROM comments WHERE id = $1`, [entityId]);
+    const row = res.rows[0];
+    if (!row) {
+      return { exists: false, postId: null, title: null, snippet: '' };
+    }
+    return {
+      exists: true,
+      postId: row.post_id,
+      title: 'Comment',
+      snippet: row.body.slice(0, 220),
+    };
+  }
+
+  async listPendingReviewPosts(): Promise<PendingReviewPostDto[]> {
+    const res = await this.database.getPool().query<{
+      id: string;
+      author_id: string;
+      role_title: string;
+      company_name: string;
+      status: PostStatus;
+      summary: string;
+      is_anonymous: boolean;
+      created_at: Date;
+    }>(
+      `
+      SELECT p.id, p.author_id, p.role_title, c.name AS company_name, p.status, p.summary, p.is_anonymous, p.created_at
+      FROM interview_posts p
+      JOIN companies c ON c.id = p.company_id
+      WHERE p.status = 'PENDING_REVIEW'::post_status
+      ORDER BY p.created_at ASC
+      `,
+    );
+
+    const names = await this.usersService.getDisplayNamesByIds(res.rows.map((r) => r.author_id));
+    return res.rows.map((row) => ({
+      id: row.id,
+      roleTitle: row.role_title,
+      companyName: row.company_name,
+      status: row.status,
+      summary: row.summary,
+      isAnonymous: row.is_anonymous,
+      authorDisplayName: names.get(row.author_id) ?? 'University Member',
+      createdAt: new Date(row.created_at).toISOString(),
+    }));
+  }
+
+  async archivePostByModerator(postId: string): Promise<void> {
+    await this.database.getPool().query(
+      `
+      UPDATE interview_posts
+      SET status = 'ARCHIVED'::post_status,
+          updated_at = NOW()
+      WHERE id = $1
+      `,
+      [postId],
+    );
+  }
+
+  async hideCommentByModerator(commentId: string): Promise<void> {
+    await this.database.getPool().query(
+      `
+      UPDATE comments
+      SET is_hidden = TRUE,
+          updated_at = NOW()
+      WHERE id = $1
+      `,
+      [commentId],
+    );
   }
 }

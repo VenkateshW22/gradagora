@@ -13,10 +13,12 @@
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @gradagora/api db:migrate",
     "db:seed": "pnpm --filter @gradagora/api db:seed",
-    "db:reset": "pnpm --filter @gradagora/api db:reset"
+    "db:reset": "pnpm --filter @gradagora/api db:reset",
+    "load-test": "node scripts/load-test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
+    "autocannon": "^8.0.0",
     "eslint": "^9.19.0",
     "prettier": "^3.4.2",
     "turbo": "^2.4.0",

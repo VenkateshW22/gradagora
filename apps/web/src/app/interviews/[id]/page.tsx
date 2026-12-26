@@ -3,21 +3,25 @@
 import type {
   BookmarkToggleResponseDto,
   CommentDto,
+  FlagEntityType,
   PostResponseDto,
   VoteToggleResponseDto,
 } from '@gradagora/contracts';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { FlagModal } from '@/components/flag-modal';
 import { MarkdownRenderer } from '@/components/markdown-renderer';
 import { ApiClientError, useAuth } from '@/lib/auth-context';
 
 function CommentItem({
   comment,
   onReply,
+  onFlag,
 }: {
   comment: CommentDto;
   onReply: (parentId: string, body: string, isAnonymous: boolean) => Promise<void>;
+  onFlag: (entityType: FlagEntityType, entityId: string) => void;
 }) {
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyBody, setReplyBody] = useState('');
@@ -33,13 +37,22 @@ function CommentItem({
         <div className="mt-1">
           <MarkdownRenderer content={comment.body} />
         </div>
-        <button
-          type="button"
-          onClick={() => setReplyOpen((o) => !o)}
-          className="mt-2 text-xs font-medium text-indigo-600 hover:underline"
-        >
-          Reply
-        </button>
+        <div className="mt-2 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setReplyOpen((o) => !o)}
+            className="text-xs font-medium text-indigo-600 hover:underline"
+          >
+            Reply
+          </button>
+          <button
+            type="button"
+            onClick={() => onFlag('COMMENT', comment.id)}
+            className="text-xs font-medium text-slate-500 hover:text-red-700 hover:underline"
+          >
+            Flag
+          </button>
+        </div>
         {replyOpen && (
           <div className="mt-2 space-y-2">
             <textarea
@@ -78,7 +91,7 @@ function CommentItem({
       {comment.replies.length > 0 && (
         <div className="mt-3 space-y-3">
           {comment.replies.map((reply) => (
-            <CommentItem key={reply.id} comment={reply} onReply={onReply} />
+            <CommentItem key={reply.id} comment={reply} onReply={onReply} onFlag={onFlag} />
           ))}
         </div>
       )}
@@ -94,6 +107,10 @@ export default function InterviewDetailPage() {
   const [comments, setComments] = useState<CommentDto[]>([]);
   const [commentBody, setCommentBody] = useState('');
   const [commentAnon, setCommentAnon] = useState(false);
+  const [flagTarget, setFlagTarget] = useState<{
+    entityType: FlagEntityType;
+    entityId: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -263,6 +280,13 @@ export default function InterviewDetailPage() {
           >
             {post.hasBookmarked ? '★ Bookmarked' : '☆ Bookmark'}
           </button>
+          <button
+            type="button"
+            onClick={() => setFlagTarget({ entityType: 'POST', entityId: post.id })}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 hover:border-red-300 hover:text-red-700"
+          >
+            Flag / Report
+          </button>
           {canVerify && !post.verifiedAt && (
             <button
               type="button"
@@ -309,10 +333,23 @@ export default function InterviewDetailPage() {
 
         <div className="space-y-3">
           {comments.map((c) => (
-            <CommentItem key={c.id} comment={c} onReply={submitComment} />
+            <CommentItem
+              key={c.id}
+              comment={c}
+              onReply={submitComment}
+              onFlag={(entityType, entityId) => setFlagTarget({ entityType, entityId })}
+            />
           ))}
         </div>
       </section>
+
+      {flagTarget && (
+        <FlagModal
+          entityType={flagTarget.entityType}
+          entityId={flagTarget.entityId}
+          onClose={() => setFlagTarget(null)}
+        />
+      )}
     </main>
   );
 }

@@ -108,6 +108,22 @@ export default function ProfilePage() {
         >
           Share Experience
         </Link>
+        {(user.role === 'FACULTY' || user.role === 'SUPER_ADMIN') && (
+          <Link
+            href="/moderation"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Moderation Queue →
+          </Link>
+        )}
+        {user.role === 'SUPER_ADMIN' && (
+          <Link
+            href="/admin/audit-logs"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Audit Logs →
+          </Link>
+        )}
         <Link
           href="/admin"
           className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"

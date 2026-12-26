@@ -103,6 +103,28 @@ export class DriveNotificationQueue implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async getJobCounts(): Promise<{
+    waiting: number;
+    active: number;
+    failed: number;
+    delayed: number;
+  } | null> {
+    if (!this.queue) {
+      return null;
+    }
+    try {
+      const counts = await this.queue.getJobCounts('waiting', 'active', 'failed', 'delayed');
+      return {
+        waiting: counts.waiting ?? 0,
+        active: counts.active ?? 0,
+        failed: counts.failed ?? 0,
+        delayed: counts.delayed ?? 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     await Promise.allSettled([
       this.worker ? this.worker.close() : Promise.resolve(),

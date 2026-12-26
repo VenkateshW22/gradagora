@@ -1,6 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtModule } from '@nestjs/jwt';
 import { Rfc7807ExceptionFilter } from './common/filters/rfc7807-exception.filter';
@@ -10,6 +10,8 @@ import { InfraModule } from './common/infra/infra.module';
 import { LoggerModule } from './common/logger/logger.module';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { HealthModule } from './health/health.module';
+import { HttpMetricsInterceptor } from './metrics/http-metrics.interceptor';
+import { MetricsModule } from './metrics/metrics.module';
 import { DiscussionModule } from './modules/discussion/discussion.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { MediaModule } from './modules/media/media.module';
@@ -28,6 +30,7 @@ import { PlacementModule } from './modules/placement/placement.module';
     LoggerModule,
     InfraModule,
     HealthModule,
+    MetricsModule,
     IdentityModule,
     MediaModule,
     DiscussionModule,
@@ -47,6 +50,10 @@ import { PlacementModule } from './modules/placement/placement.module';
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: HttpMetricsInterceptor,
     },
   ],
 })

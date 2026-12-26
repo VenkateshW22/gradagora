@@ -21,6 +21,6 @@ import { NotificationService } from './notification.service';
       useClass: ConsoleEmailProvider,
     },
   ],
-  exports: [NotificationService],
+  exports: [NotificationService, DriveNotificationQueue],
 })
 export class NotificationModule {}

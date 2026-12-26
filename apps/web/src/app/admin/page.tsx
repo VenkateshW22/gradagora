@@ -93,8 +93,14 @@ export default function AdminPage() {
         )}
       </section>
 
-      <div className="flex gap-4 text-sm">
-        <Link href="/profile" className="text-indigo-600 hover:underline">
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Link href="/admin/audit-logs" className="text-indigo-600 hover:underline">
+          Audit Logs →
+        </Link>
+        <Link href="/moderation" className="text-indigo-600 hover:underline">
+          Moderation Queue →
+        </Link>
+        <Link href="/profile" className="text-slate-600 hover:underline">
           ← Back to Profile
         </Link>
         <Link href="/login" className="text-slate-600 hover:underline">

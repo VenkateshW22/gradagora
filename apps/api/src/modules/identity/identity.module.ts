@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ModerationModule } from '../moderation/moderation.module';
 import { AdminLifecycleController } from './admin/admin-lifecycle.controller';
@@ -16,7 +16,7 @@ import { UsersService } from './users/users.service';
  * Uses ModerationService.logAuditEvent() via imported ModerationModule.
  */
 @Module({
-  imports: [JwtModule.register({}), ModerationModule],
+  imports: [JwtModule.register({}), forwardRef(() => ModerationModule)],
   controllers: [AuthController, UsersController, AdminLifecycleController],
   providers: [OidcService, TokenService, UsersService, AdminLifecycleService],
   exports: [UsersService, JwtModule],

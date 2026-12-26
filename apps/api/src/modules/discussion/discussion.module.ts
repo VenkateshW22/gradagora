@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { RedisRateLimitGuard } from '../../common/guards/redis-rate-limit.guard';
 import { IdentityModule } from '../identity/identity.module';
 import { MediaModule } from '../media/media.module';
@@ -13,7 +13,7 @@ import { PostgresSearchService, SEARCH_SERVICE } from './search/search.service';
  * Boundary rule: Never query or mutate another module's tables directly.
  */
 @Module({
-  imports: [IdentityModule, ModerationModule, MediaModule],
+  imports: [forwardRef(() => IdentityModule), forwardRef(() => ModerationModule), MediaModule],
   controllers: [DiscussionController],
   providers: [
     DiscussionService,

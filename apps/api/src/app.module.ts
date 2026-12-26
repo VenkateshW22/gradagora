@@ -23,7 +23,7 @@ import { PlacementModule } from './modules/placement/placement.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['.env.local', '.env', '../../.env'],
+      envFilePath: ['.env.local', '.env', '../../.env.local', '../../.env'],
     }),
     EventEmitterModule.forRoot(),
     JwtModule.register({}),

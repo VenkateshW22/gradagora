@@ -7,7 +7,8 @@ const DEFAULT_DATABASE_URL = 'postgresql://gradagora:gradagora_dev_password@loca
 const MIGRATIONS_DIR = join(__dirname, 'migrations');
 
 async function runMigrations(): Promise<void> {
-  const databaseUrl = process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
+  const databaseUrl =
+    process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? DEFAULT_DATABASE_URL;
   const pool = new Pool({ connectionString: databaseUrl });
   const client = await pool.connect();
 

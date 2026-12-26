@@ -12,7 +12,7 @@ export class DatabaseService implements OnModuleDestroy {
       connectionString:
         this.configService.get<string>('DATABASE_URL') ??
         'postgresql://gradagora:gradagora_dev_password@localhost:5432/gradagora',
-      connectionTimeoutMillis: 2000,
+      connectionTimeoutMillis: 10000,
     });
   }
 

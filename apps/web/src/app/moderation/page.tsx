@@ -1,20 +1,37 @@
 'use client';
 
 import type { ModerationQueueResponseDto } from '@gradagora/contracts';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  EyeOff,
+  ScrollText,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { AppHeader } from '@/components/app-header';
+import { toast } from 'sonner';
+import { AppShell } from '@/components/app-shell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { TableRowSkeleton } from '@/components/ui/skeleton';
 import { ApiClientError, useAuth } from '@/lib/auth-context';
+import { cn } from '@/lib/cn';
 
 export default function ModerationPage() {
   const router = useRouter();
   const { user, isLoading, apiFetch } = useAuth();
   const [tab, setTab] = useState<'flags' | 'pending'>('flags');
   const [queue, setQueue] = useState<ModerationQueueResponseDto | null>(null);
+  const [fetching, setFetching] = useState(true);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -24,11 +41,15 @@ export default function ModerationPage() {
 
   const loadQueue = useCallback(async () => {
     if (!user || (user.role !== 'FACULTY' && user.role !== 'SUPER_ADMIN')) return;
+    setFetching(true);
     try {
       const res = await apiFetch<ModerationQueueResponseDto>('/moderation/queue');
       setQueue(res);
+      setError(null);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.apiError.message : 'Failed to load queue');
+    } finally {
+      setFetching(false);
     }
   }, [user, apiFetch]);
 
@@ -40,72 +61,64 @@ export default function ModerationPage() {
     flagId: string,
     status: 'RESOLVED_APPROVED' | 'RESOLVED_HIDDEN',
   ) => {
-    setError(null);
-    setMessage(null);
     const resolutionNote = (notes[flagId] ?? '').trim();
     if (!resolutionNote) {
-      setError('A resolution note is mandatory before resolving a flag.');
+      toast.error('Please enter a mandatory resolution note before resolving.');
       return;
     }
 
+    setBusyId(flagId);
     try {
       await apiFetch(`/moderation/flags/${flagId}`, {
         method: 'PATCH',
         body: JSON.stringify({ status, resolutionNote }),
       });
-      setMessage(`Flag resolved as ${status}. Audit log recorded.`);
+      toast.success(`Flag resolved as ${status}. Audit log recorded.`);
       await loadQueue();
     } catch (err) {
-      setError(
+      toast.error(
         err instanceof ApiClientError
           ? `${err.apiError.statusCode} ${err.apiError.error}: ${err.apiError.message}`
           : 'Failed to resolve flag',
       );
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handlePendingPost = async (postId: string, status: 'PUBLISHED' | 'ARCHIVED') => {
-    setError(null);
-    setMessage(null);
+    setBusyId(postId);
     try {
       await apiFetch(`/posts/${postId}`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
-      setMessage(`Post updated to ${status}.`);
+      toast.success(`Post updated to ${status}.`);
       await loadQueue();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.apiError.message : 'Failed to update post');
+      toast.error(err instanceof ApiClientError ? err.apiError.message : 'Failed to update post');
+    } finally {
+      setBusyId(null);
     }
   };
 
-  if (isLoading || !user) {
+  if (!isLoading && user && user.role !== 'FACULTY' && user.role !== 'SUPER_ADMIN') {
     return (
-      <div className="min-h-screen">
-        <AppHeader />
-        <main className="mx-auto flex max-w-5xl items-center justify-center px-6 py-24">
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading moderation queue…</p>
-        </main>
-      </div>
-    );
-  }
-
-  if (user.role !== 'FACULTY' && user.role !== 'SUPER_ADMIN') {
-    return (
-      <div className="min-h-screen">
-        <AppHeader />
-        <main className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-4 px-6 py-24 text-center">
-          <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
-            403 FORBIDDEN — Moderation Queue is restricted to FACULTY and SUPER_ADMIN roles.
-          </p>
-          <Link
-            href="/interviews"
-            className="text-sm text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            ← Back to Interview Hub
-          </Link>
-        </main>
-      </div>
+      <AppShell breadcrumb="Governance" title="Moderation Queue">
+        <EmptyState
+          icon={<ShieldAlert className="h-5 w-5 text-rose-500" />}
+          title="403 Forbidden"
+          description="Moderation Queue is restricted to FACULTY and SUPER_ADMIN roles."
+          action={
+            <Link href="/interviews">
+              <Button variant="outline" size="sm">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Interview Hub
+              </Button>
+            </Link>
+          }
+        />
+      </AppShell>
     );
   }
 
@@ -113,184 +126,257 @@ export default function ModerationPage() {
   const pendingPosts = queue?.pendingPosts ?? [];
 
   return (
-    <div className="min-h-screen">
-      <AppHeader />
-      <main className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-10">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+    <AppShell breadcrumb="Governance" title="Moderation Queue">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-950 dark:text-white">Moderation Queue</h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              Review flagged content and pending posts. All decisions write immutable audit logs.
+            <h1 className="text-xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Moderation Queue
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Review flagged content and pending posts. Every decision writes an immutable audit log.
             </p>
           </div>
-          {user.role === 'SUPER_ADMIN' && (
-            <Link
-              href="/admin/audit-logs"
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              Audit Logs
+          {user?.role === 'SUPER_ADMIN' && (
+            <Link href="/admin/audit-logs">
+              <Button variant="outline" size="sm">
+                <ScrollText className="h-3.5 w-3.5" />
+                Audit Logs
+              </Button>
             </Link>
           )}
-        </header>
+        </div>
 
         {error && (
-          <p
+          <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
           >
             {error}
-          </p>
-        )}
-        {message && (
-          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
-            {message}
-          </p>
+          </div>
         )}
 
-        <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex gap-1 border-b border-slate-200/80 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setTab('flags')}
-            className={`border-b-2 px-4 py-2 text-sm font-medium ${
+            className={cn(
+              'inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition',
               tab === 'flags'
-                ? 'border-slate-950 text-slate-950 dark:border-indigo-400 dark:text-white'
-                : 'border-transparent text-slate-500 dark:text-slate-400'
-            }`}
+                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300'
+                : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+            )}
           >
-            Open Flags ({queue?.flags.meta.total ?? 0})
+            Open Flags
+            <Badge variant={flags.length > 0 ? 'rose' : 'slate'} className="px-1.5 py-0 font-mono">
+              {queue?.flags.meta.total ?? 0}
+            </Badge>
           </button>
           <button
             type="button"
             onClick={() => setTab('pending')}
-            className={`border-b-2 px-4 py-2 text-sm font-medium ${
+            className={cn(
+              'inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition',
               tab === 'pending'
-                ? 'border-slate-950 text-slate-950 dark:border-indigo-400 dark:text-white'
-                : 'border-transparent text-slate-500 dark:text-slate-400'
-            }`}
+                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300'
+                : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+            )}
           >
-            Pending Review Posts ({pendingPosts.length})
+            Pending Review Posts
+            <Badge
+              variant={pendingPosts.length > 0 ? 'amber' : 'slate'}
+              className="px-1.5 py-0 font-mono"
+            >
+              {pendingPosts.length}
+            </Badge>
           </button>
         </div>
 
         {tab === 'flags' ? (
-          <section className="space-y-4">
-            {flags.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-                No open flags awaiting review.
-              </div>
-            ) : (
-              flags.map((flag) => (
-                <article
-                  key={flag.id}
-                  className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-red-700 dark:bg-red-500/20 dark:text-red-300">
-                        {flag.reason}
-                      </span>
-                      <span className="ml-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        {flag.entityType} · Reported by {flag.reporterDisplayName}
-                      </span>
-                      {flag.entityTitle && (
-                        <h2 className="mt-1 font-semibold text-slate-950 dark:text-white">
-                          {flag.entityTitle}
-                        </h2>
-                      )}
-                    </div>
-                    {flag.targetPostId && (
-                      <Link
-                        href={`/interviews/${flag.targetPostId}`}
-                        className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3">Flag</th>
+                    <th className="px-4 py-3">Snippet</th>
+                    <th className="px-4 py-3">Reporter</th>
+                    <th className="px-4 py-3 min-w-[260px]">Resolution &amp; Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {fetching ? (
+                    <>
+                      <TableRowSkeleton cols={4} />
+                      <TableRowSkeleton cols={4} />
+                    </>
+                  ) : flags.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6">
+                        <EmptyState
+                          icon={<ShieldCheck className="h-5 w-5 text-emerald-500" />}
+                          title="Queue is clear"
+                          description="No open flags are currently awaiting moderator review."
+                          className="border-0 bg-transparent py-10 dark:bg-transparent"
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    flags.map((flag) => (
+                      <tr
+                        key={flag.id}
+                        className="align-top transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                       >
-                        Open Post →
-                      </Link>
-                    )}
-                  </div>
-
-                  <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-950 dark:text-slate-300">
-                    {flag.previewSnippet}
-                  </p>
-
-                  {flag.details && (
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      <strong>Reporter note:</strong> {flag.details}
-                    </p>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="flex flex-col gap-1.5">
+                            <Badge variant="rose" className="w-fit font-mono">
+                              {flag.reason}
+                            </Badge>
+                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              {flag.entityType}
+                            </span>
+                            {flag.targetPostId && (
+                              <Link
+                                href={`/interviews/${flag.targetPostId}`}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                              >
+                                Open Post
+                                <ExternalLink className="h-3 w-3" />
+                              </Link>
+                            )}
+                          </div>
+                        </td>
+                        <td className="max-w-sm px-4 py-3.5">
+                          {flag.entityTitle && (
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">
+                              {flag.entityTitle}
+                            </p>
+                          )}
+                          <p className="mt-0.5 line-clamp-3 text-slate-600 dark:text-slate-300">
+                            {flag.previewSnippet}
+                          </p>
+                          {flag.details && (
+                            <p className="mt-1.5 rounded bg-slate-100 px-2 py-1 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              <strong>Note:</strong> {flag.details}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap font-medium text-slate-700 dark:text-slate-300">
+                          {flag.reporterDisplayName}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex flex-col gap-2">
+                            <input
+                              type="text"
+                              value={notes[flag.id] ?? ''}
+                              onChange={(e) =>
+                                setNotes((prev) => ({ ...prev, [flag.id]: e.target.value }))
+                              }
+                              placeholder="Mandatory resolution note…"
+                              aria-label="Resolution note"
+                              className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                            />
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                loading={busyId === flag.id}
+                                className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
+                                onClick={() => void handleResolveFlag(flag.id, 'RESOLVED_APPROVED')}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Approve
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                loading={busyId === flag.id}
+                                onClick={() => void handleResolveFlag(flag.id, 'RESOLVED_HIDDEN')}
+                              >
+                                <EyeOff className="h-3.5 w-3.5" />
+                                Hide
+                              </Button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
                   )}
-
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <input
-                      type="text"
-                      value={notes[flag.id] ?? ''}
-                      onChange={(e) => setNotes((prev) => ({ ...prev, [flag.id]: e.target.value }))}
-                      placeholder="Mandatory resolution note…"
-                      aria-label="Resolution note"
-                      className="min-w-[220px] flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleResolveFlag(flag.id, 'RESOLVED_APPROVED')}
-                      className="rounded-md border border-emerald-600 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500/50 dark:bg-slate-950 dark:text-emerald-300 dark:hover:bg-emerald-500/10"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleResolveFlag(flag.id, 'RESOLVED_HIDDEN')}
-                      className="rounded-md bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
-                    >
-                      Hide
-                    </button>
-                  </div>
-                </article>
-              ))
-            )}
-          </section>
+                </tbody>
+              </table>
+            </div>
+          </Card>
         ) : (
-          <section className="space-y-4">
-            {pendingPosts.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-                No pending posts awaiting review.
-              </div>
-            ) : (
-              pendingPosts.map((post) => (
-                <article
-                  key={post.id}
-                  className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-                >
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-indigo-600 dark:text-indigo-400">
-                      {post.companyName}
-                    </p>
-                    <h2 className="font-semibold text-slate-950 dark:text-white">
-                      {post.roleTitle}
-                    </h2>
-                    <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
-                      {post.summary}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handlePendingPost(post.id, 'PUBLISHED')}
-                      className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      Approve &amp; Publish
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handlePendingPost(post.id, 'ARCHIVED')}
-                      className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white"
-                    >
-                      Archive
-                    </button>
-                  </div>
-                </article>
-              ))
-            )}
-          </section>
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-3">Company</th>
+                    <th className="px-4 py-3">Role &amp; Summary</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {fetching ? (
+                    <TableRowSkeleton cols={3} />
+                  ) : pendingPosts.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="p-6">
+                        <EmptyState
+                          icon={<ShieldCheck className="h-5 w-5 text-emerald-500" />}
+                          title="No pending posts"
+                          description="All submitted interview experiences have been reviewed."
+                          className="border-0 bg-transparent py-10 dark:bg-transparent"
+                        />
+                      </td>
+                    </tr>
+                  ) : (
+                    pendingPosts.map((post) => (
+                      <tr
+                        key={post.id}
+                        className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      >
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <Badge variant="indigo">{post.companyName}</Badge>
+                        </td>
+                        <td className="max-w-md px-4 py-3.5">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            {post.roleTitle}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 text-slate-600 dark:text-slate-400">
+                            {post.summary}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex gap-2">
+                            <Button
+                              size="sm"
+                              loading={busyId === post.id}
+                              className="bg-emerald-600 text-white hover:bg-emerald-500"
+                              onClick={() => void handlePendingPost(post.id, 'PUBLISHED')}
+                            >
+                              Publish
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              loading={busyId === post.id}
+                              onClick={() => void handlePendingPost(post.id, 'ARCHIVED')}
+                            >
+                              Archive
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

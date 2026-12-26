@@ -1,17 +1,37 @@
 'use client';
 
 import type { AuditLogItemDto, PaginatedResponse } from '@gradagora/contracts';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  ScrollText,
+  ShieldAlert,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { AppHeader } from '@/components/app-header';
+import { AppShell } from '@/components/app-shell';
+import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input, Select } from '@/components/ui/input';
+import { TableRowSkeleton } from '@/components/ui/skeleton';
 import { ApiClientError, useAuth } from '@/lib/auth-context';
+
+const ROLE_VARIANT: Record<string, BadgeVariant> = {
+  SUPER_ADMIN: 'indigo',
+  FACULTY: 'emerald',
+  CRC: 'amber',
+};
 
 export default function AuditLogsPage() {
   const router = useRouter();
   const { user, isLoading, apiFetch } = useAuth();
   const [logs, setLogs] = useState<AuditLogItemDto[]>([]);
   const [total, setTotal] = useState(0);
+  const [fetching, setFetching] = useState(true);
   const [action, setAction] = useState('');
   const [entityType, setEntityType] = useState('');
   const [actorRole, setActorRole] = useState('');
@@ -27,6 +47,7 @@ export default function AuditLogsPage() {
 
   const loadLogs = useCallback(async () => {
     if (!user || user.role !== 'SUPER_ADMIN') return;
+    setFetching(true);
     try {
       const params = new URLSearchParams();
       if (action.trim()) params.set('action', action.trim());
@@ -40,8 +61,11 @@ export default function AuditLogsPage() {
       );
       setLogs(res.data);
       setTotal(res.meta.total);
+      setError(null);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.apiError.message : 'Failed to load audit logs');
+    } finally {
+      setFetching(false);
     }
   }, [user, apiFetch, action, entityType, actorRole, page]);
 
@@ -49,180 +73,181 @@ export default function AuditLogsPage() {
     void loadLogs();
   }, [loadLogs]);
 
-  if (isLoading || !user) {
+  if (!isLoading && user && user.role !== 'SUPER_ADMIN') {
     return (
-      <div className="min-h-screen">
-        <AppHeader />
-        <main className="mx-auto flex max-w-6xl items-center justify-center px-6 py-24">
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading audit logs…</p>
-        </main>
-      </div>
-    );
-  }
-
-  if (user.role !== 'SUPER_ADMIN') {
-    return (
-      <div className="min-h-screen">
-        <AppHeader />
-        <main className="mx-auto flex max-w-2xl flex-col items-center justify-center gap-4 px-6 py-24 text-center">
-          <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
-            403 FORBIDDEN — Audit logs are restricted to SUPER_ADMIN.
-          </p>
-          <Link
-            href="/profile"
-            className="text-sm text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            ← Back to Profile
-          </Link>
-        </main>
-      </div>
+      <AppShell breadcrumb="Governance" title="Audit Logs">
+        <EmptyState
+          icon={<ShieldAlert className="h-5 w-5 text-rose-500" />}
+          title="403 Forbidden"
+          description="Immutable audit logs are restricted to SUPER_ADMIN accounts."
+          action={
+            <Link href="/profile">
+              <Button variant="outline" size="sm">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Profile
+              </Button>
+            </Link>
+          }
+        />
+      </AppShell>
     );
   }
 
   return (
-    <div className="min-h-screen">
-      <AppHeader />
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+    <AppShell breadcrumb="Governance" title="Audit Logs">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-950 dark:text-white">
+            <h1 className="text-xl font-bold tracking-tight text-slate-950 dark:text-white">
               Immutable Audit Logs
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Append-only governance trail ({total} record{total === 1 ? '' : 's'}).
             </p>
           </div>
-        </header>
+          <Badge variant="slate" className="font-mono">
+            Read-Only
+          </Badge>
+        </div>
 
         {error && (
-          <p
+          <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
           >
             {error}
-          </p>
+          </div>
         )}
 
-        <section className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <label className="text-xs">
-            <span className="font-semibold uppercase text-slate-500 dark:text-slate-400">
-              Action
-            </span>
-            <input
-              type="text"
+        <Card>
+          <CardContent className="grid gap-3 p-4 sm:grid-cols-3">
+            <Input
+              label="Action"
               value={action}
               onChange={(e) => {
                 setAction(e.target.value);
                 setPage(1);
               }}
               placeholder="e.g. FLAG_RESOLVED_HIDDEN"
-              className="mt-1 block rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="font-mono text-xs"
             />
-          </label>
-          <label className="text-xs">
-            <span className="font-semibold uppercase text-slate-500 dark:text-slate-400">
-              Entity Type
-            </span>
-            <input
-              type="text"
+            <Input
+              label="Entity Type"
               value={entityType}
               onChange={(e) => {
                 setEntityType(e.target.value);
                 setPage(1);
               }}
-              placeholder="POST, CRC_DRIVE…"
-              className="mt-1 block rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              placeholder="POST, CRC_DRIVE, BATCH…"
+              className="font-mono text-xs"
             />
-          </label>
-          <label className="text-xs">
-            <span className="font-semibold uppercase text-slate-500 dark:text-slate-400">
-              Actor Role
-            </span>
-            <select
+            <Select
+              label="Actor Role"
               value={actorRole}
               onChange={(e) => {
                 setActorRole(e.target.value);
                 setPage(1);
               }}
-              className="mt-1 block rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="text-xs"
             >
               <option value="">All Roles</option>
               <option value="FACULTY">FACULTY</option>
               <option value="CRC">CRC</option>
               <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-            </select>
-          </label>
-        </section>
+            </Select>
+          </CardContent>
+        </Card>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-              <tr>
-                <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Entity</th>
-                <th className="px-4 py-3">Metadata</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {logs.length === 0 ? (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/90 dark:text-slate-400">
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-slate-500 dark:text-slate-400"
-                  >
-                    No audit records match the current filters.
-                  </td>
+                  <th className="px-3 py-2.5">Timestamp</th>
+                  <th className="px-3 py-2.5">Actor</th>
+                  <th className="px-3 py-2.5">Role</th>
+                  <th className="px-3 py-2.5">Action</th>
+                  <th className="px-3 py-2.5">Entity</th>
+                  <th className="px-3 py-2.5 text-right">Metadata</th>
                 </tr>
-              ) : (
-                logs.map((log) => (
-                  <Fragment key={log.id}>
-                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400">
-                        {new Date(log.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">
-                        {log.actorDisplayName}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">
-                        {log.actorRole}
-                      </td>
-                      <td className="px-4 py-3 font-mono font-semibold text-indigo-700 dark:text-indigo-400">
-                        {log.action}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400">
-                        {log.entityType} ({log.entityId.slice(0, 8)}…)
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedId((curr) => (curr === log.id ? null : log.id))
-                          }
-                          className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                        >
-                          {expandedId === log.id ? 'Hide JSON' : 'View JSON'}
-                        </button>
-                      </td>
-                    </tr>
-                    {expandedId === log.id && (
-                      <tr className="bg-slate-50 dark:bg-slate-950">
-                        <td colSpan={6} className="px-4 py-3">
-                          <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
-                            {JSON.stringify(log.metadata, null, 2)}
-                          </pre>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </main>
-    </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {fetching ? (
+                  <>
+                    <TableRowSkeleton cols={6} />
+                    <TableRowSkeleton cols={6} />
+                    <TableRowSkeleton cols={6} />
+                  </>
+                ) : logs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-6">
+                      <EmptyState
+                        icon={<ScrollText className="h-5 w-5" />}
+                        title="No matching audit records"
+                        description="Adjust the action, entity type, or role filters to view older events."
+                        className="border-0 bg-transparent py-10 dark:bg-transparent"
+                      />
+                    </td>
+                  </tr>
+                ) : (
+                  logs.map((log) => {
+                    const expanded = expandedId === log.id;
+                    return (
+                      <Fragment key={log.id}>
+                        <tr className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                          <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            {new Date(log.createdAt).toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                            {log.actorDisplayName}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">
+                            <Badge variant={ROLE_VARIANT[log.actorRole] ?? 'slate'} className="font-mono">
+                              {log.actorRole}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2.5 font-mono text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                            {log.action}
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                            {log.entityType}{' '}
+                            <span className="text-slate-400 dark:text-slate-500">
+                              ({log.entityId.slice(0, 6)}…)
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId((curr) => (curr === log.id ? null : log.id))}
+                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/15"
+                            >
+                              {expanded ? (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              )}
+                              {expanded ? 'Hide JSON' : 'View JSON'}
+                            </button>
+                          </td>
+                        </tr>
+                        {expanded && (
+                          <tr className="bg-slate-50/70 dark:bg-slate-950/70">
+                            <td colSpan={6} className="px-3 py-2.5">
+                              <pre className="overflow-x-auto rounded-lg border border-slate-200/80 bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100 dark:border-slate-800">
+                                {JSON.stringify(log.metadata, null, 2)}
+                              </pre>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+    </AppShell>
   );
 }

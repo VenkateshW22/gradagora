@@ -2,15 +2,31 @@
 
 import type {
   CompanyDto,
+  InterviewVerdict,
   PaginatedResponse,
   PostResponseDto,
   TagDto,
 } from '@gradagora/contracts';
+import { BadgeCheck, BookOpen, Building2, Plus, Search, ThumbsUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { AppHeader } from '@/components/app-header';
+import { AppShell } from '@/components/app-shell';
+import { Badge, type BadgeVariant } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input, Select } from '@/components/ui/input';
+import { FeedCardSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/lib/auth-context';
+import { cn } from '@/lib/cn';
+import { getAvatarTint, getInitials } from '@/lib/initials';
+
+const VERDICT_VARIANT: Record<InterviewVerdict, BadgeVariant> = {
+  SELECTED: 'emerald',
+  REJECTED: 'rose',
+  WAITLISTED: 'amber',
+  PENDING: 'slate',
+};
 
 export default function InterviewsPage() {
   const router = useRouter();
@@ -21,7 +37,7 @@ export default function InterviewsPage() {
   const [tags, setTags] = useState<TagDto[]>([]);
   const [posts, setPosts] = useState<PostResponseDto[]>([]);
   const [total, setTotal] = useState(0);
-  const [loadingPosts, setLoadingPosts] = useState(false);
+  const [loadingPosts, setLoadingPosts] = useState(true);
 
   const [q, setQ] = useState('');
   const [companyId, setCompanyId] = useState('');
@@ -83,60 +99,73 @@ export default function InterviewsPage() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen">
-        <AppHeader />
-        <main className="mx-auto flex max-w-5xl items-center justify-center px-6 py-24">
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading interview hub…</p>
-        </main>
-      </div>
+      <AppShell title="Interviews" breadcrumb="Workspace">
+        <div className="space-y-3">
+          <FeedCardSkeleton />
+          <FeedCardSkeleton />
+        </div>
+      </AppShell>
     );
   }
 
+  const canShare = user.role === 'STUDENT' || user.role === 'ALUMNI' || user.role === 'FACULTY';
+
   return (
-    <div className="min-h-screen">
-      <AppHeader />
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
+    <AppShell title="Interview Hub" breadcrumb="Workspace">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
               Interview Hub
             </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Verified, university-specific interview experiences and round breakdowns.
             </p>
           </div>
-          {(user.role === 'STUDENT' || user.role === 'ALUMNI' || user.role === 'FACULTY') && (
+          {canShare && (
             <Link
               href="/interviews/new"
-              className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white shadow-xs transition hover:bg-indigo-500"
             >
-              + Share Experience
+              <Plus className="h-4 w-4" />
+              Share Experience
             </Link>
           )}
-        </header>
+        </div>
 
-        <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
+        {/* Tabs */}
+        <div className="flex items-center gap-1 border-b border-slate-200/80 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setActiveTab('feed')}
-            className={`border-b-2 px-4 py-2 text-sm font-medium ${
+            className={cn(
+              'inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition',
               activeTab === 'feed'
-                ? 'border-slate-950 text-slate-950 dark:border-indigo-400 dark:text-white'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
+                ? 'border-indigo-600 text-slate-950 dark:border-indigo-400 dark:text-white'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
+            )}
           >
-            Experiences ({total})
+            <BookOpen className="h-4 w-4" />
+            Experiences
+            <Badge variant="slate" className="px-1.5 py-0 text-[10px]">
+              {total}
+            </Badge>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('companies')}
-            className={`border-b-2 px-4 py-2 text-sm font-medium ${
+            className={cn(
+              'inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-medium transition',
               activeTab === 'companies'
-                ? 'border-slate-950 text-slate-950 dark:border-indigo-400 dark:text-white'
-                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
+                ? 'border-indigo-600 text-slate-950 dark:border-indigo-400 dark:text-white'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',
+            )}
           >
-            Companies ({companies.length})
+            <Building2 className="h-4 w-4" />
+            Companies
+            <Badge variant="slate" className="px-1.5 py-0 text-[10px]">
+              {companies.length}
+            </Badge>
           </button>
         </div>
 
@@ -151,48 +180,56 @@ export default function InterviewsPage() {
                   setActiveTab('feed');
                   setPage(1);
                 }}
-                className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600"
+                className="flex items-start gap-3.5 rounded-xl border border-slate-200/80 bg-white p-5 text-left shadow-xs transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
               >
-                <h2 className="font-semibold text-slate-950 dark:text-white">{c.name}</h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {c.industry ?? 'Technology'}
-                </p>
-                <p className="mt-3 font-mono text-xs text-slate-700 dark:text-slate-300">
-                  {c.postCount} experience{c.postCount === 1 ? '' : 's'}
-                </p>
+                <div
+                  className={cn(
+                    'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-xs font-bold',
+                    getAvatarTint(c.name),
+                  )}
+                >
+                  {getInitials(c.name)}
+                </div>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold text-slate-950 dark:text-white">
+                    {c.name}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {c.industry ?? 'Technology'}
+                  </p>
+                  <p className="mt-2 font-mono text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                    {c.postCount} experience{c.postCount === 1 ? '' : 's'}
+                  </p>
+                </div>
               </button>
             ))}
           </section>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-            <aside className="flex h-fit flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Search
-                </label>
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => {
-                    setQ(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Role, topic, keywords…"
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Company
-                </label>
-                <select
+          <div className="space-y-4">
+            {/* Horizontal Filter Toolbar */}
+            <Card className="p-3.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    type="search"
+                    value={q}
+                    onChange={(e) => {
+                      setQ(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Search role, topic, keywords…"
+                    className="pl-9"
+                  />
+                </div>
+                <Select
                   value={companyId}
                   onChange={(e) => {
                     setCompanyId(e.target.value);
                     setPage(1);
                   }}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  aria-label="Filter by company"
+                  className="w-auto min-w-[136px] text-xs"
                 >
                   <option value="">All Companies</option>
                   {companies.map((c) => (
@@ -200,20 +237,15 @@ export default function InterviewsPage() {
                       {c.name}
                     </option>
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Topic Tag
-                </label>
-                <select
+                </Select>
+                <Select
                   value={tag}
                   onChange={(e) => {
                     setTag(e.target.value);
                     setPage(1);
                   }}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  aria-label="Filter by tag"
+                  className="w-auto min-w-[112px] text-xs"
                 >
                   <option value="">All Tags</option>
                   {tags.map((t) => (
@@ -221,122 +253,142 @@ export default function InterviewsPage() {
                       {t.name}
                     </option>
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Verdict
-                </label>
-                <select
+                </Select>
+                <Select
                   value={verdict}
                   onChange={(e) => {
                     setVerdict(e.target.value);
                     setPage(1);
                   }}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  aria-label="Filter by verdict"
+                  className="w-auto min-w-[122px] text-xs"
                 >
                   <option value="">Any Verdict</option>
                   <option value="SELECTED">Selected</option>
                   <option value="REJECTED">Rejected</option>
                   <option value="WAITLISTED">Waitlisted</option>
                   <option value="PENDING">Pending</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Difficulty
-                </label>
-                <select
+                </Select>
+                <Select
                   value={difficulty}
                   onChange={(e) => {
                     setDifficulty(e.target.value);
                     setPage(1);
                   }}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  aria-label="Filter by difficulty"
+                  className="w-auto min-w-[132px] text-xs"
                 >
-                  <option value="">Any</option>
+                  <option value="">Any Difficulty</option>
                   {[1, 2, 3, 4, 5].map((d) => (
                     <option key={d} value={String(d)}>
                       {d} / 5
                     </option>
                   ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Batch Year
-                </label>
-                <input
-                  type="number"
-                  value={batchYear}
-                  onChange={(e) => {
-                    setBatchYear(e.target.value);
+                </Select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerifiedOnly((v) => !v);
                     setPage(1);
                   }}
-                  placeholder="e.g. 2027"
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                />
+                  className={cn(
+                    'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium whitespace-nowrap transition',
+                    verifiedOnly
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800',
+                  )}
+                >
+                  <BadgeCheck className="h-3.5 w-3.5" />
+                  Verified
+                </button>
               </div>
+              {batchYear && (
+                <button
+                  type="button"
+                  onClick={() => setBatchYear('')}
+                  className="mt-2 text-xs text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  Clear batch filter ({batchYear})
+                </button>
+              )}
+            </Card>
 
-              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={verifiedOnly}
-                  onChange={(e) => {
-                    setVerifiedOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                />
-                Faculty Verified Only
-              </label>
-            </aside>
-
-            <section className="flex flex-col gap-4">
+            {/* Feed */}
+            <section className="space-y-3">
               {loadingPosts ? (
-                <p className="text-sm text-slate-500 dark:text-slate-400">Searching experiences…</p>
+                <>
+                  <FeedCardSkeleton />
+                  <FeedCardSkeleton />
+                  <FeedCardSkeleton />
+                </>
               ) : posts.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-                  No interview experiences match these filters yet.
-                </div>
+                <EmptyState
+                  icon={<BookOpen className="h-5 w-5" />}
+                  title="No interview experiences found"
+                  description="Try adjusting your search or filter criteria, or be the first to share an experience."
+                  action={
+                    canShare ? (
+                      <Link
+                        href="/interviews/new"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-500"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Share Experience
+                      </Link>
+                    ) : undefined
+                  }
+                />
               ) : (
                 posts.map((post) => (
                   <Link
                     key={post.id}
                     href={`/interviews/${post.id}`}
-                    className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600"
+                    className="group block rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/50"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
-                          {post.company.name} · {post.batchYear}
-                        </p>
-                        <h2 className="mt-0.5 text-lg font-semibold text-slate-950 dark:text-white">
+                    <div className="flex items-start gap-3.5">
+                      <div
+                        className={cn(
+                          'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-xs font-bold',
+                          getAvatarTint(post.company.name),
+                        )}
+                      >
+                        {getInitials(post.company.name)}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                              {post.company.name}
+                            </span>{' '}
+                            · Batch {post.batchYear}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {post.verifiedAt && (
+                              <Badge variant="emerald">
+                                <BadgeCheck className="h-3 w-3" />
+                                Faculty Verified
+                              </Badge>
+                            )}
+                            <Badge variant={VERDICT_VARIANT[post.verdict]}>{post.verdict}</Badge>
+                          </div>
+                        </div>
+                        <h2 className="mt-1 text-base font-semibold text-slate-950 transition group-hover:text-indigo-600 dark:text-white dark:group-hover:text-indigo-400">
                           {post.roleTitle}
                         </h2>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {post.verifiedAt && (
-                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                            Faculty Verified
+                        <p className="mt-1 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
+                          {post.summary}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span>
+                            By {post.author.displayName} · Difficulty {post.difficulty}/5 ·{' '}
+                            {post.rounds.length} round{post.rounds.length === 1 ? '' : 's'}
                           </span>
-                        )}
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                          {post.verdict}
-                        </span>
+                          <span className="inline-flex items-center gap-1 font-mono text-slate-600 dark:text-slate-300">
+                            <ThumbsUp className="h-3 w-3" />
+                            {post.upvoteCount}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-600 dark:text-slate-300">
-                      {post.summary}
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <span>
-                        By {post.author.displayName} · Difficulty {post.difficulty}/5 ·{' '}
-                        {post.rounds.length} round{post.rounds.length === 1 ? '' : 's'}
-                      </span>
-                      <span className="font-mono">▲ {post.upvoteCount}</span>
                     </div>
                   </Link>
                 ))
@@ -344,7 +396,7 @@ export default function InterviewsPage() {
             </section>
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

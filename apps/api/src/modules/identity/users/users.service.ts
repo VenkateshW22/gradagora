@@ -1,6 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { UserProfileResponse, UserRole } from '@gradagora/contracts';
+import type { StudentProfile, UserProfileResponse, UserRole } from '@gradagora/contracts';
 import { DatabaseService } from '../../../common/infra/database.service';
+
+export interface EligibilityRulesInput {
+  minCgpa: number;
+  maxActiveBacklogs: number;
+  allowedBranches: string[];
+  targetBatches: number[];
+}
 
 @Injectable()
 export class UsersService {
@@ -88,5 +95,77 @@ export class UsersService {
       map.set(row.id, row.full_name);
     }
     return map;
+  }
+
+  /**
+   * Cross-module helper (HLD Section 2): lets PlacementModule evaluate eligibility
+   * without querying student_profiles directly.
+   */
+  async getStudentAcademicProfile(userId: string): Promise<StudentProfile | null> {
+    const profileRes = await this.database.getPool().query<{
+      user_id: string;
+      roll_number: string;
+      branch: string;
+      batch_year: number;
+      current_cgpa: string;
+      active_backlogs: number;
+      updated_at: Date;
+    }>(
+      `
+      SELECT user_id, roll_number, branch, batch_year, current_cgpa, active_backlogs, updated_at
+      FROM student_profiles
+      WHERE user_id = $1
+      `,
+      [userId],
+    );
+    const profile = profileRes.rows[0];
+    if (!profile) {
+      return null;
+    }
+    return {
+      userId: profile.user_id,
+      rollNumber: profile.roll_number,
+      branch: profile.branch,
+      batchYear: Number(profile.batch_year),
+      currentCgpa: Number(profile.current_cgpa),
+      activeBacklogs: Number(profile.active_backlogs),
+      updatedAt: new Date(profile.updated_at).toISOString(),
+    };
+  }
+
+  /**
+   * Cross-module batch query for NotificationModule BullMQ worker (FR-3.4).
+   * Returns only UUIDs (never emails/PII).
+   */
+  async listEligibleStudentIdsBatch(
+    rules: EligibilityRulesInput,
+    limit: number,
+    offset: number,
+  ): Promise<string[]> {
+    const normalizedBranches = rules.allowedBranches.map((b) => b.trim().toUpperCase());
+    const res = await this.database.getPool().query<{ user_id: string }>(
+      `
+      SELECT sp.user_id
+      FROM student_profiles sp
+      JOIN users u ON u.id = sp.user_id
+      WHERE u.role = 'STUDENT'::user_role
+        AND u.is_active = TRUE
+        AND sp.current_cgpa >= $1
+        AND sp.active_backlogs <= $2
+        AND UPPER(sp.branch) = ANY($3::text[])
+        AND sp.batch_year = ANY($4::smallint[])
+      ORDER BY sp.user_id ASC
+      LIMIT $5 OFFSET $6
+      `,
+      [
+        rules.minCgpa,
+        rules.maxActiveBacklogs,
+        normalizedBranches,
+        rules.targetBatches,
+        limit,
+        offset,
+      ],
+    );
+    return res.rows.map((r) => r.user_id);
   }
 }

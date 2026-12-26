@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { NotificationBell } from '@/components/notification-bell';
 import { useAuth } from '@/lib/auth-context';
 
 export default function ProfilePage() {
@@ -31,6 +32,7 @@ export default function ProfilePage() {
           <p className="text-sm text-slate-600">{user.email}</p>
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <span className="rounded-full bg-indigo-50 px-3 py-1 font-mono text-xs font-semibold text-indigo-700">
             {user.role}
           </span>
@@ -89,8 +91,14 @@ export default function ProfilePage() {
 
       <nav className="flex flex-wrap gap-3 text-sm">
         <Link
-          href="/interviews"
+          href="/drives"
           className="rounded-lg bg-slate-950 px-4 py-2 font-medium text-white hover:bg-slate-800"
+        >
+          Placement Drives →
+        </Link>
+        <Link
+          href="/interviews"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
         >
           Interview Hub →
         </Link>

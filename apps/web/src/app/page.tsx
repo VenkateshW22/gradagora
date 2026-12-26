@@ -16,8 +16,14 @@ export default function HomePage() {
       </p>
       <div className="flex flex-wrap gap-3">
         <Link
-          href="/interviews"
+          href="/drives"
           className="rounded-lg bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+        >
+          Placement Drives
+        </Link>
+        <Link
+          href="/interviews"
+          className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
           Interview Hub
         </Link>

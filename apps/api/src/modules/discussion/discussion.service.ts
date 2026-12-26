@@ -3,6 +3,7 @@ import type {
   BookmarkToggleResponseDto,
   CommentDto,
   CompanyDto,
+  CompanyPrepSummaryDto,
   CreateCommentDto,
   CreatePostDto,
   PaginatedResponse,
@@ -673,5 +674,77 @@ export class DiscussionService {
     });
 
     return this.getPostById(postId, actor);
+  }
+
+  /**
+   * Cross-module helper (HLD Section 2): lets PlacementModule resolve company metadata
+   * without querying `companies` directly.
+   */
+  async getCompanyById(companyId: string): Promise<{ id: string; name: string; slug: string } | null> {
+    const res = await this.database.getPool().query<{ id: string; name: string; slug: string }>(
+      `SELECT id, name, slug FROM companies WHERE id = $1`,
+      [companyId],
+    );
+    return res.rows[0] ?? null;
+  }
+
+  async getCompanySummariesByIds(
+    companyIds: string[],
+  ): Promise<Map<string, { id: string; name: string; slug: string }>> {
+    const uniqueIds = [...new Set(companyIds.filter((id) => id.length > 0))];
+    const map = new Map<string, { id: string; name: string; slug: string }>();
+    if (uniqueIds.length === 0) {
+      return map;
+    }
+    const res = await this.database.getPool().query<{ id: string; name: string; slug: string }>(
+      `SELECT id, name, slug FROM companies WHERE id = ANY($1::uuid[])`,
+      [uniqueIds],
+    );
+    for (const row of res.rows) {
+      map.set(row.id, row);
+    }
+    return map;
+  }
+
+  /**
+   * Drive-to-Prep Auto-Linking (FR-3.3, HLD Section 2).
+   * Returns published interview experiences and top tags for a company.
+   */
+  async getCompanyPrepSummary(
+    companyId: string,
+    viewer: AuthenticatedUser,
+  ): Promise<CompanyPrepSummaryDto> {
+    const company = await this.getCompanyById(companyId);
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const searchResult = await this.searchService.searchPostIds({
+      companyId,
+      page: 1,
+      limit: 10,
+    });
+    const experiences = await this.hydratePosts(searchResult.postIds, viewer, false);
+
+    const topTagsRes = await this.database.getPool().query<{ id: string; name: string; slug: string }>(
+      `
+      SELECT t.id, t.name, t.slug
+      FROM tags t
+      JOIN post_tags pt ON pt.tag_id = t.id
+      JOIN interview_posts p ON p.id = pt.post_id
+      WHERE p.company_id = $1 AND p.status = 'PUBLISHED'::post_status
+      GROUP BY t.id, t.name, t.slug
+      ORDER BY COUNT(*) DESC, t.name ASC
+      LIMIT 8
+      `,
+      [companyId],
+    );
+
+    return {
+      company,
+      totalPosts: searchResult.total,
+      topTags: topTagsRes.rows,
+      experiences,
+    };
   }
 }

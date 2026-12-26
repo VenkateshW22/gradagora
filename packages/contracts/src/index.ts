@@ -6,3 +6,5 @@ export * from './admin';
 export * from './audit';
 export * from './media';
 export * from './discussion';
+export * from './placement';
+export * from './notification';

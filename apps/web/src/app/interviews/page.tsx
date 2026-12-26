@@ -9,6 +9,7 @@ import type {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { NotificationBell } from '@/components/notification-bell';
 import { useAuth } from '@/lib/auth-context';
 
 export default function InterviewsPage() {
@@ -98,6 +99,13 @@ export default function InterviewsPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell />
+          <Link
+            href="/drives"
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Drives
+          </Link>
           {(user.role === 'STUDENT' || user.role === 'ALUMNI' || user.role === 'FACULTY') && (
             <Link
               href="/interviews/new"

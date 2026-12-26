@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { JwtModule } from '@nestjs/jwt';
 import { Rfc7807ExceptionFilter } from './common/filters/rfc7807-exception.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -22,6 +23,7 @@ import { PlacementModule } from './modules/placement/placement.module';
       isGlobal: true,
       envFilePath: ['.env.local', '.env', '../../.env'],
     }),
+    EventEmitterModule.forRoot(),
     JwtModule.register({}),
     LoggerModule,
     InfraModule,

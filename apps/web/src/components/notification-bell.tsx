@@ -50,7 +50,7 @@ export function NotificationBell() {
           if (next) void loadNotifications();
         }}
         aria-label="Notifications"
-        className="relative inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        className="relative inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
       >
         <span>Alerts</span>
         {unreadCount > 0 && (
@@ -64,32 +64,36 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-          <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
               Notifications ({unreadCount} unread)
             </h2>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-xs text-slate-400 hover:text-slate-600"
+              className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
             >
               Close
             </button>
           </div>
           {items.length === 0 ? (
-            <p className="py-4 text-center text-xs text-slate-500">No notifications yet.</p>
+            <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              No notifications yet.
+            </p>
           ) : (
             <ul className="max-h-72 space-y-2 overflow-y-auto">
               {items.map((n) => (
                 <li
                   key={n.id}
                   className={`rounded-lg border p-2.5 text-xs ${
-                    n.isRead ? 'border-slate-100 bg-slate-50' : 'border-indigo-200 bg-indigo-50/60'
+                    n.isRead
+                      ? 'border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60'
+                      : 'border-indigo-200 bg-indigo-50/60 dark:border-indigo-500/40 dark:bg-indigo-500/10'
                   }`}
                 >
-                  <p className="font-semibold text-slate-900">{n.title}</p>
-                  <p className="mt-0.5 text-slate-600">{n.body}</p>
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">{n.title}</p>
+                  <p className="mt-0.5 text-slate-600 dark:text-slate-300">{n.body}</p>
                   <div className="mt-2 flex items-center justify-between">
                     {n.actionUrl ? (
                       <Link
@@ -98,7 +102,7 @@ export function NotificationBell() {
                           if (!n.isRead) void handleMarkRead(n.id);
                           setOpen(false);
                         }}
-                        className="font-medium text-indigo-600 hover:underline"
+                        className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                       >
                         View Drive →
                       </Link>
@@ -109,7 +113,7 @@ export function NotificationBell() {
                       <button
                         type="button"
                         onClick={() => void handleMarkRead(n.id)}
-                        className="text-slate-500 hover:text-slate-800"
+                        className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                       >
                         Mark read
                       </button>

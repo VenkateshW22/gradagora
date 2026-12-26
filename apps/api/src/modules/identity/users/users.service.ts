@@ -168,4 +168,26 @@ export class UsersService {
     );
     return res.rows.map((r) => r.user_id);
   }
+
+  /**
+   * Cross-module helper (HLD Section 2): lets NotificationModule resolve recipient
+   * emails for SmtpEmailProvider without querying `users` directly.
+   * Returned emails must never be logged (NFR-SEC-02).
+   */
+  async getEmailsByIds(userIds: string[]): Promise<Map<string, string>> {
+    const uniqueIds = [...new Set(userIds.filter((id) => id.length > 0))];
+    const map = new Map<string, string>();
+    if (uniqueIds.length === 0) {
+      return map;
+    }
+
+    const res = await this.database.getPool().query<{ id: string; email: string }>(
+      `SELECT id, email FROM users WHERE id = ANY($1::uuid[]) AND is_active = TRUE`,
+      [uniqueIds],
+    );
+    for (const row of res.rows) {
+      map.set(row.id, row.email);
+    }
+    return map;
+  }
 }

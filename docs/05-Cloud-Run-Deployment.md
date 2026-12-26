@@ -101,7 +101,7 @@ gcloud storage buckets update gs://gradagora-media-prod --cors-file=cors.json
 ### 1.6 Secret Manager Secrets
 
 ```bash
-for SECRET in JWT_SECRET DATABASE_URL REDIS_URL S3_ACCESS_KEY S3_SECRET_KEY OIDC_CLIENT_SECRET METRICS_BEARER_TOKEN; do
+for SECRET in JWT_SECRET DATABASE_URL REDIS_URL S3_ACCESS_KEY S3_SECRET_KEY OIDC_CLIENT_SECRET METRICS_BEARER_TOKEN SMTP_PASS; do
   gcloud secrets create "${SECRET}" --replication-policy="automatic" --project="${GCP_PROJECT_ID}"
 done
 
@@ -113,7 +113,13 @@ printf '%s' "<HMAC_ACCESS_KEY>" | gcloud secrets versions add S3_ACCESS_KEY --da
 printf '%s' "<HMAC_SECRET_KEY>" | gcloud secrets versions add S3_SECRET_KEY --data-file=-
 printf '%s' "<OIDC_CLIENT_SECRET>" | gcloud secrets versions add OIDC_CLIENT_SECRET --data-file=-
 printf '%s' "$(openssl rand -base64 32)" | gcloud secrets versions add METRICS_BEARER_TOKEN --data-file=-
+printf '%s' "<SMTP_APP_PASSWORD>" | gcloud secrets versions add SMTP_PASS --data-file=-
 ```
+
+For production email alerts (`FR-3.4`), also set these Cloud Run env vars on `gradagora-api`:
+- `EMAIL_PROVIDER=smtp`
+- `SMTP_HOST`, `SMTP_PORT` (`587` or `465`), `SMTP_SECURE` (`false` or `true`), `SMTP_USER`, `SMTP_FROM`
+- Bind `SMTP_PASS=SMTP_PASS:latest` via `--set-secrets` (defaults safely to `ConsoleEmailProvider` if `EMAIL_PROVIDER` is unset).
 
 Grant the Cloud Run runtime service account `roles/secretmanager.secretAccessor` and `roles/cloudsql.client`.
 

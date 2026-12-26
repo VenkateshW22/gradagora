@@ -18,18 +18,20 @@ async function bootstrap(): Promise<void> {
     exposedHeaders: ['x-correlation-id'],
   });
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('GradAgora API')
-    .setDescription('University Interview & Placement Platform REST API')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('GradAgora API')
+      .setDescription('University Interview & Placement Platform REST API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
-  const port = Number(process.env.API_PORT ?? process.env.PORT ?? 3001);
-  await app.listen(port);
-  logger.log(`GradAgora API listening on http://localhost:${port}/api/v1`, 'Bootstrap');
+  const port = Number(process.env.PORT ?? process.env.API_PORT ?? 3001);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`GradAgora API listening on http://0.0.0.0:${port}/api/v1`, 'Bootstrap');
 }
 
 void bootstrap();

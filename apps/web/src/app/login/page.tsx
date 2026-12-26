@@ -34,7 +34,8 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-6 px-6 py-16">
-      <div className="space-y-2">
+      <div className="space-y-3">
+        <img src="/logo-wordmark.svg" alt="GradAgora" className="h-10 w-auto" />
         <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">
           GradAgora SSO
         </p>

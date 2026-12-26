@@ -6,8 +6,13 @@ const ROLES = UserRoleSchema.options;
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-6 px-6 py-16">
+      <img
+        src="/logo-wordmark.svg"
+        alt="GradAgora"
+        className="h-12 w-auto self-start"
+      />
       <div className="inline-flex w-fit items-center rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
-        Sprint 1 · Identity, SSO &amp; RBAC
+        v1.0.0 · University Interview &amp; Placement Platform
       </div>
       <h1 className="text-4xl font-bold tracking-tight text-slate-950">GradAgora</h1>
       <p className="text-lg text-slate-600">
